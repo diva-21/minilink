@@ -129,7 +129,7 @@ func (c *Controller) Redirect(ctx *gin.Context) {
 
 	// if cache miss, then query from psgl
 	if destinationUrl == "" {
-		destinationUrl, err := c.Store.GetOriginalUrl(ctx.Copy().Request.Context(), code)
+		destinationUrl, err = c.Store.GetOriginalUrl(ctx.Request.Context(), code)
 		if err != nil {
 			if errors.Is(err, stores.ErrNotFound) {
 				ctx.JSON(http.StatusNotFound, gin.H{"error": "invalid short code"})
