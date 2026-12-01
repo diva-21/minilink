@@ -16,7 +16,7 @@ import (
 
 func main() {
 
-	fmt.Println("Hello world")
+	fmt.Println("Starting Minilink...")
 
 	if err := godotenv.Load(); err != nil {
 		log.Fatal("Error in loading the env")
@@ -48,18 +48,22 @@ func main() {
 	// Redis Connection
 	redisAddr := os.Getenv("REDIS_ADDR")
 	redisPswd := os.Getenv("REDIS_PASSWORD")
-	
+
 	cache, err := stores.InitRedis(ctx, redisAddr, redisPswd)
 	if err != nil {
 		log.Printf("redis connection failed : %v", err)
 	}
-	defer func(){
-			if err:=cache.Close(); err!=nil {
-				log.Fatalf("redis close error : %v",err)
-			}
+	defer func() {
+		if err := cache.Close(); err != nil {
+			log.Fatalf("redis close error : %v", err)
+		}
 	}()
+
 	router := gin.Default()
-	c := &controllers.Controller{Store: dbpool}
+	c := &controllers.Controller{
+		Store: dbpool,
+		Cache: cache,
+	}
 	routes.RegisterRoutes(router, c)
 
 	if err := router.Run(":8080"); err != nil {

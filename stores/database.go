@@ -126,6 +126,56 @@ func (s *Store) NextUrlID(ctx context.Context) (int64, error) {
 	return nextID, nil
 }
 
+// for re-usability
+// GetOriginalUrl & RecordClickOnly from RecordClick func. Needed separately to easily add redis funcs in Redirect
+
+func (s *Store) GetOriginalUrl(ctx context.Context, shortCode string) (string, error) {
+	var originalUrl string
+
+	query := `SELECT original_url FROM urls WHERE shortcode = $1 `
+	err := s.pool.QueryRow(ctx, query, shortCode).Scan(&originalUrl)
+
+	// if its not found in the table
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	// other error
+	if err != nil {
+		return "", fmt.Errorf("fetch original URL : %w", err)
+	}
+
+	return originalUrl, nil
+
+}
+
+func (s *Store) RecordClickOnly(ctx context.Context, shortCode string) (Click, error) {
+	var click Click
+	var clickId int64
+
+	// now we need to add a row in clicks as result of clicked item
+	insertQuery := `INSERT INTO clicks (shortcode)
+					VALUES ($1)
+					RETURNING id , clicked_at
+					`
+	err := s.pool.QueryRow(ctx, insertQuery, shortCode).Scan(&clickId, &click.ClickedAt)
+
+	if err != nil {
+
+		// imp error check to resolve race condition btw a redirect & Delete query
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return Click{}, ErrNotFound
+		}
+		return Click{}, fmt.Errorf(
+			"record click : %w", err,
+		)
+	}
+
+	click.ID = strconv.FormatInt(clickId, 10)
+	click.Shortcode = shortCode
+	return click, nil
+
+}
 
 func (s *Store) RecordClick(ctx context.Context, shortCode string) (originalUrl string, click Click, err error) {
 	txn, err := s.pool.Begin(ctx)
