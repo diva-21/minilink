@@ -13,6 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+var ErrNotFound = errors.New("url not found")
+
 type Store struct {
 	pool *pgxpool.Pool
 }
@@ -124,7 +126,6 @@ func (s *Store) NextUrlID(ctx context.Context) (int64, error) {
 	return nextID, nil
 }
 
-var ErrNotFound = errors.New("url not found")
 
 func (s *Store) RecordClick(ctx context.Context, shortCode string) (originalUrl string, click Click, err error) {
 	txn, err := s.pool.Begin(ctx)
